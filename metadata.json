@@ -1,0 +1,6 @@
+{
+  "name": "Removedor de Fundo em Lote",
+  "description": "Remova o fundo de suas imagens em lote, mantendo a qualidade original, com salvamento automático no Google Drive.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
