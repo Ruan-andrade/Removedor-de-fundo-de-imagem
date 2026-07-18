@@ -53,6 +53,7 @@ export default function App() {
   const [user, setUser] = useState<any>(null);
   const [token, setToken] = useState<string | null>(null);
   const [needsAuth, setNeedsAuth] = useState<boolean>(true);
+  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
   const [driveFolderId, setDriveFolderId] = useState<string | null>(null);
   const [driveFiles, setDriveFiles] = useState<DriveFileItem[]>([]);
@@ -70,6 +71,7 @@ export default function App() {
         setUser(firebaseUser);
         setToken(cachedToken);
         setNeedsAuth(false);
+        setIsCheckingAuth(false);
         try {
           const folderId = await getOrCreateFolder(cachedToken);
           setDriveFolderId(folderId);
@@ -82,6 +84,7 @@ export default function App() {
         setUser(null);
         setToken(null);
         setNeedsAuth(true);
+        setIsCheckingAuth(false);
       }
     );
     return () => unsubscribe();
@@ -415,6 +418,154 @@ export default function App() {
   const failedCount = files.filter(f => f.status === 'failed').length;
   const pendingCount = files.filter(f => f.status === 'pending').length;
   const progressPercent = totalFiles > 0 ? Math.round((processedCount / totalFiles) * 100) : 0;
+
+  if (isCheckingAuth) {
+    return (
+      <div id="auth-loading" className="min-h-screen bg-slate-50 flex flex-col items-center justify-center font-sans antialiased">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-200 animate-pulse">
+            <Sparkles size={24} />
+          </div>
+          <div className="flex items-center gap-2 text-slate-500 font-medium text-sm">
+            <Loader2 size={16} className="animate-spin text-indigo-500" />
+            <span>Verificando sessão...</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (needsAuth || !user || !token) {
+    return (
+      <div id="login-screen" className="min-h-screen bg-slate-50 text-slate-800 font-sans antialiased overflow-x-hidden flex flex-col justify-between">
+        {/* Top Navbar */}
+        <header className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+          <div className="bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-[28px] shadow-sm px-6 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center shadow-md shadow-indigo-200">
+                <Sparkles size={22} className="animate-pulse" />
+              </div>
+              <div>
+                <h1 className="text-lg font-display font-bold tracking-tight text-slate-900 leading-tight">
+                  BackgroundRemover
+                </h1>
+                <p className="text-[10px] text-slate-400 font-medium">
+                  IA Local • Sem Servidores
+                </p>
+              </div>
+            </div>
+            
+            <button
+              id="header-login-btn"
+              onClick={handleLogin}
+              disabled={isLoggingIn}
+              className="inline-flex items-center gap-2 text-xs font-bold px-4 py-2.5 rounded-2xl bg-slate-900 text-white hover:bg-slate-800 transition-all shadow-sm cursor-pointer disabled:opacity-50"
+            >
+              {isLoggingIn ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <Sparkles size={14} />
+              )}
+              Acessar Painel
+            </button>
+          </div>
+        </header>
+
+        {/* Hero & Bento Section */}
+        <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 flex-grow flex flex-col justify-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            
+            {/* Left Column: Premium Title & CTA */}
+            <div className="lg:col-span-6 flex flex-col gap-6 text-center lg:text-left">
+              <span className="inline-flex items-center gap-1.5 self-center lg:self-start text-[11px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 border border-indigo-100 px-3.5 py-1.5 rounded-full">
+                <Sparkles size={12} />
+                Inteligência Artificial de Ponta
+              </span>
+              
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-display font-extrabold tracking-tight text-slate-900 leading-tight">
+                Remova fundos de imagens <span className="bg-gradient-to-r from-indigo-600 to-violet-500 bg-clip-text text-transparent">em lote</span> instantaneamente.
+              </h1>
+              
+              <p className="text-sm sm:text-base text-slate-500 font-medium leading-relaxed max-w-xl mx-auto lg:mx-0">
+                Remova o fundo de dezenas de fotos simultaneamente com alta precisão profissional. Todo o processamento ocorre no seu computador, de forma 100% privada e ilimitada. Salve diretamente no seu Google Drive com um clique.
+              </p>
+
+              {/* Login CTA Box */}
+              <div className="mt-2 bg-white border border-slate-200/85 rounded-3xl p-6 shadow-md max-w-md mx-auto lg:mx-0">
+                <h3 className="text-sm font-display font-bold text-slate-950 mb-1">
+                  Conecte com sua conta Google
+                </h3>
+                <p className="text-xs text-slate-400 mb-4.5 leading-normal">
+                  Ao logar com o Google, nós criamos automaticamente uma pasta segura em seu Drive para exportar seus resultados sem esforço.
+                </p>
+                
+                <button
+                  id="google-signin-btn-hero"
+                  onClick={handleLogin}
+                  disabled={isLoggingIn}
+                  className="w-full inline-flex items-center justify-center gap-3 text-sm font-bold px-5 py-3.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-sm transition-all hover:border-slate-300 active:scale-98 cursor-pointer disabled:opacity-50"
+                >
+                  {isLoggingIn ? (
+                    <Loader2 size={18} className="animate-spin text-slate-400" />
+                  ) : (
+                    <svg className="w-5 h-5" viewBox="0 0 48 48">
+                      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
+                      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
+                      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
+                      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
+                    </svg>
+                  )}
+                  {isLoggingIn ? 'Autenticando...' : 'Conectar com Google Drive'}
+                </button>
+              </div>
+            </div>
+
+            {/* Right Column: Visual Mockup Showcase */}
+            <div className="lg:col-span-6 flex flex-col gap-6">
+              {/* Premium Slider Mockup */}
+              <div className="bg-white border border-slate-200/80 p-4 rounded-[32px] shadow-lg relative overflow-hidden group">
+                <div className="absolute top-4 left-4 z-10 bg-slate-900/85 backdrop-blur-md text-white text-[10px] font-bold tracking-wider uppercase px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  Demonstração Interativa
+                </div>
+                
+                {/* Visual Before/After interactive slider */}
+                <InteractiveMockupSlider />
+              </div>
+
+              {/* Mini Features Grid */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-white border border-slate-100 p-5 rounded-2xl shadow-sm hover:shadow-md transition-shadow">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3">
+                    <Cloud size={16} />
+                  </div>
+                  <h4 className="text-xs font-display font-bold text-slate-900">Nuvem Integrada</h4>
+                  <p className="text-[10px] text-slate-400 mt-1 leading-normal">
+                    Salve dezenas de arquivos processados de forma organizada no Google Drive.
+                  </p>
+                </div>
+                <div className="bg-white border border-slate-100 p-5 rounded-2xl shadow-sm hover:shadow-md transition-shadow">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3">
+                    <HardDrive size={16} />
+                  </div>
+                  <h4 className="text-xs font-display font-bold text-slate-900">IA Local no Navegador</h4>
+                  <p className="text-[10px] text-slate-400 mt-1 leading-normal">
+                    Rede neural de ultra-resolução que roda diretamente na sua máquina.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </main>
+
+        {/* Footer */}
+        <footer className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 border-t border-slate-200/50 text-center text-[11px] text-slate-400 font-medium">
+          <p>© 2026 BackgroundRemover • Alta Qualidade de Recorte de Imagem em Lote • 100% Gratuito</p>
+        </footer>
+      </div>
+    );
+  }
 
   return (
     <div id="app-root" className="min-h-screen bg-slate-50 text-slate-800 font-sans antialiased pb-12">
@@ -950,6 +1101,138 @@ export default function App() {
           </p>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function InteractiveMockupSlider() {
+  const [position, setPosition] = useState(50);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const handleMove = (clientX: number) => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const pct = Math.max(0, Math.min(100, (x / rect.width) * 100));
+    setPosition(pct);
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isDragging) handleMove(e.clientX);
+    };
+    const handleMouseUp = () => setIsDragging(false);
+    
+    if (isDragging) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+    }
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging]);
+
+  return (
+    <div 
+      ref={containerRef}
+      className="relative w-full aspect-video md:aspect-[16/10] bg-slate-900 rounded-[24px] overflow-hidden select-none cursor-ew-resize border border-slate-100"
+      onMouseDown={(e) => {
+        const rect = containerRef.current?.getBoundingClientRect();
+        if (rect) {
+          const x = e.clientX - rect.left;
+          setPosition((x / rect.width) * 100);
+          setIsDragging(true);
+        }
+      }}
+    >
+      {/* Background transparency checkerboard on the right */}
+      <div className="absolute inset-0 bg-transparent-pattern bg-[length:16px_16px] bg-[cell-size:8px] opacity-20" />
+
+      {/* BEFORE: Left side with background */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute inset-0 bg-gradient-to-tr from-indigo-500 via-teal-500 to-indigo-600 opacity-90" />
+        
+        {/* Abstract elements in background */}
+        <div className="absolute top-[10%] left-[15%] w-24 h-24 rounded-full bg-yellow-300 blur-lg opacity-40 animate-pulse" />
+        <div className="absolute bottom-[20%] right-[10%] w-36 h-36 rounded-full bg-pink-500 blur-xl opacity-35" />
+      </div>
+
+      {/* Underlayer (AFTER - background removed) */}
+      <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+        <div className="relative w-[65%] h-[65%] text-white flex items-center justify-center drop-shadow-2xl">
+          <svg viewBox="0 0 100 100" className="w-full h-full fill-current text-white drop-shadow-[0_10px_20px_rgba(255,255,255,0.15)]">
+            <path d="M15,65 Q25,55 35,55 T55,45 T75,25 T88,35 T78,65 T48,72 T22,70 Z" fill="url(#sneakerGrad)" />
+            <path d="M22,70 Q45,72 78,65 Q60,62 48,55 Q35,55 22,70 Z" fill="#312e81" opacity="0.4" />
+            <path d="M45,47 Q55,45 65,37" stroke="white" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.6" />
+            <circle cx="75" cy="33" r="1.5" fill="white" />
+            <circle cx="71" cy="37" r="1.5" fill="white" />
+            <circle cx="67" cy="41" r="1.5" fill="white" />
+            <defs>
+              <linearGradient id="sneakerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#818cf8" />
+                <stop offset="50%" stopColor="#4f46e5" />
+                <stop offset="100%" stopColor="#3730a3" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+      </div>
+
+      {/* Top layer (BEFORE - with background) */}
+      <div 
+        className="absolute inset-0 pointer-events-none overflow-hidden"
+        style={{ clipPath: `polygon(0 0, ${position}% 0, ${position}% 100%, 0 100%)` }}
+      >
+        <div className="absolute inset-0 bg-gradient-to-tr from-rose-500 via-orange-400 to-indigo-600" />
+        <div className="absolute top-[10%] left-[10%] w-32 h-32 rounded-full bg-yellow-300 blur-2xl opacity-40" />
+        <div className="absolute bottom-[10%] right-[10%] w-32 h-32 rounded-full bg-violet-500 blur-2xl opacity-40" />
+
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="relative w-[65%] h-[65%] text-white flex items-center justify-center drop-shadow-2xl">
+            <svg viewBox="0 0 100 100" className="w-full h-full fill-current text-white">
+              <path d="M15,65 Q25,55 35,55 T55,45 T75,25 T88,35 T78,65 T48,72 T22,70 Z" fill="url(#sneakerGradBefore)" />
+              <path d="M22,70 Q45,72 78,65 Q60,62 48,55 Q35,55 22,70 Z" fill="#312e81" opacity="0.4" />
+              <path d="M45,47 Q55,45 65,37" stroke="white" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.6" />
+              <circle cx="75" cy="33" r="1.5" fill="white" />
+              <circle cx="71" cy="37" r="1.5" fill="white" />
+              <circle cx="67" cy="41" r="1.5" fill="white" />
+              <defs>
+                <linearGradient id="sneakerGradBefore" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#818cf8" />
+                  <stop offset="50%" stopColor="#4f46e5" />
+                  <stop offset="100%" stopColor="#3730a3" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      {/* Slider line separator */}
+      <div 
+        className="absolute top-0 bottom-0 w-1 bg-white cursor-ew-resize flex items-center justify-center shadow-lg"
+        style={{ left: `${position}%` }}
+        onMouseDown={(e) => {
+          e.stopPropagation();
+          setIsDragging(true);
+        }}
+      >
+        <div className="w-8 h-8 rounded-full bg-white text-slate-800 shadow-xl border border-slate-100 flex items-center justify-center hover:scale-110 transition-transform active:scale-95">
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M8 9l-4 4 4 4m8-8l4 4-4 4" />
+          </svg>
+        </div>
+      </div>
+
+      {/* Labels */}
+      <div className="absolute bottom-4 left-4 bg-slate-900/70 backdrop-blur-md text-white text-[10px] font-bold tracking-wider uppercase px-2.5 py-1.5 rounded-lg">
+        Original
+      </div>
+      <div className="absolute bottom-4 right-4 bg-indigo-600/90 backdrop-blur-md text-white text-[10px] font-bold tracking-wider uppercase px-2.5 py-1.5 rounded-lg">
+        Cortado
+      </div>
     </div>
   );
 }
