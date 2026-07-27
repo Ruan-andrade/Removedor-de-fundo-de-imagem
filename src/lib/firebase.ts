@@ -1,33 +1,86 @@
-import { initializeApp } from 'firebase/app';
+import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, User, signOut } from 'firebase/auth';
+import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
+const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 export const auth = getAuth(app);
+
+// Safe Firestore initialization
+export const getDb = () => {
+  try {
+    if (firebaseConfig.firestoreDatabaseId) {
+      return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    }
+    return getFirestore(app);
+  } catch (e) {
+    console.warn('Firestore service not available:', e);
+    return null;
+  }
+};
+
+export const db = getDb();
+
+// Test Firestore connection on initialization safely
+async function testConnection() {
+  try {
+    const firestoreDb = getDb();
+    if (firestoreDb) {
+      await getDocFromServer(doc(firestoreDb, 'test', 'connection'));
+    }
+  } catch (error) {
+    // Ignore initial connection test error
+  }
+}
+testConnection();
+
+const TOKEN_STORAGE_KEY = 'gdrive_access_token_v1';
+let cachedAccessToken: string | null = null;
+
+export const getStoredToken = (): string | null => {
+  if (cachedAccessToken) return cachedAccessToken;
+  try {
+    const stored = sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    if (stored) {
+      cachedAccessToken = stored;
+      return stored;
+    }
+  } catch (e) {
+    // Storage restricted or unavailable
+  }
+  return null;
+};
+
+export const setStoredToken = (token: string | null) => {
+  cachedAccessToken = token;
+  try {
+    if (token) {
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch (e) {
+    // Storage restricted or unavailable
+  }
+};
 
 const provider = new GoogleAuthProvider();
 provider.addScope('https://www.googleapis.com/auth/drive.file');
+provider.setCustomParameters({
+  prompt: 'select_account'
+});
 
-let cachedAccessToken: string | null = null;
-let isSigningIn = false;
-
-// Initialize auth state listener.
+// Initialize auth state listener
 export const initAuth = (
   onAuthSuccess?: (user: User, token: string) => void,
   onAuthFailure?: () => void
 ) => {
   return onAuthStateChanged(auth, async (user: User | null) => {
-    if (user) {
-      if (cachedAccessToken) {
-        if (onAuthSuccess) onAuthSuccess(user, cachedAccessToken);
-      } else {
-        // If we don't have the token in memory but the user is signed in, 
-        // we might need to prompt a sign-in or check if we can get it.
-        // For security & in-memory constraints, the token is obtained during signInWithPopup.
-        if (onAuthFailure) onAuthFailure();
-      }
+    const token = getStoredToken();
+    if (user && token) {
+      if (onAuthSuccess) onAuthSuccess(user, token);
     } else {
-      cachedAccessToken = null;
+      setStoredToken(null);
       if (onAuthFailure) onAuthFailure();
     }
   });
@@ -36,31 +89,28 @@ export const initAuth = (
 // Sign in with Google
 export const googleSignIn = async (): Promise<{ user: User; accessToken: string } | null> => {
   try {
-    isSigningIn = true;
     const result = await signInWithPopup(auth, provider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('Não foi possível obter o token de acesso do Google Drive.');
     }
 
-    cachedAccessToken = credential.accessToken;
-    return { user: result.user, accessToken: cachedAccessToken };
+    setStoredToken(credential.accessToken);
+    return { user: result.user, accessToken: credential.accessToken };
   } catch (error: any) {
     console.error('Erro no login com Google:', error);
     throw error;
-  } finally {
-    isSigningIn = false;
   }
 };
 
 // Sign out
 export const logoutUser = async () => {
   await signOut(auth);
-  cachedAccessToken = null;
+  setStoredToken(null);
 };
 
 export const getCachedToken = (): string | null => {
-  return cachedAccessToken;
+  return getStoredToken();
 };
 
 // --- Google Drive API Helpers ---
